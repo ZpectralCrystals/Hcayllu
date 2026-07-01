@@ -8,6 +8,7 @@ import com.farmhouse.hcaylluapp.models.BaneoDetail
 import com.farmhouse.hcaylluapp.models.EmpleadoDetail
 import com.farmhouse.hcaylluapp.models.HorarioDetail
 import com.farmhouse.hcaylluapp.models.MarcacionDetail
+import com.farmhouse.hcaylluapp.models.MarcacionReportRow
 import com.farmhouse.hcaylluapp.models.ProgramacionDetail
 import com.farmhouse.hcaylluapp.models.ProgramacionTurnoDetail
 import java.text.SimpleDateFormat
@@ -339,6 +340,75 @@ class DatabaseHelper (private val context: Context, private val dbName: String) 
         } catch (e: Exception) {
             e.printStackTrace() // (Opcional) para loggear el error
             return emptyList() // Devuelve una lista vacía si falla
+        }
+    }
+
+    fun getReporteMarcacionesHoy(
+        userId: Int,
+        servicioTipoId: Int,
+        sedeId: Int,
+        servicioNombre: String,
+        sedeNombre: String
+    ): List<MarcacionReportRow> {
+        return try {
+            val calendar = Calendar.getInstance()
+            val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+            val fechaActual = dateFormat.format(calendar.time)
+
+            val db = getDatabase()
+            val cursor = db.rawQuery(
+                """
+                SELECT
+                    CASE WHEN m.asoc_tipo = 0 THEN 'EMPLEADO' ELSE 'VISITANTE' END AS tipo,
+                    COALESCE(e.categoria, '-') AS categoria,
+                    COALESCE(e.identidad_documento, '-') AS documento,
+                    COALESCE(e.nro_documento, '-') AS numero,
+                    COALESCE(e.nombre, '-') AS nombre,
+                    COALESCE(e.apaterno, '-') AS apellido_paterno,
+                    COALESCE(e.amaterno, '-') AS apellido_materno,
+                    COALESCE(e.area, '-') AS area,
+                    COALESCE(e.cargo, '-') AS cargo,
+                    m.fecha AS fecha,
+                    CASE WHEN m.estado = 1 THEN 'APP' ELSE 'MANUAL' END AS estado,
+                    COALESCE(m.user_siglas, '-') AS registrador
+                FROM marcaciones m
+                LEFT JOIN empleados e ON e.id = m.empleado_id
+                WHERE m.servicio_tipo_id = ?
+                  AND m.sede_id = ?
+                  AND m.user_id = ?
+                  AND date(m.fecha) = date(?)
+                ORDER BY m.fecha DESC
+                """.trimIndent(),
+                arrayOf(servicioTipoId.toString(), sedeId.toString(), userId.toString(), fechaActual)
+            )
+
+            val rows = mutableListOf<MarcacionReportRow>()
+            while (cursor.moveToNext()) {
+                rows.add(
+                    MarcacionReportRow(
+                        tipo = cursor.getString(cursor.getColumnIndexOrThrow("tipo")),
+                        categoria = cursor.getString(cursor.getColumnIndexOrThrow("categoria")),
+                        documento = cursor.getString(cursor.getColumnIndexOrThrow("documento")),
+                        numero = cursor.getString(cursor.getColumnIndexOrThrow("numero")),
+                        nombre = cursor.getString(cursor.getColumnIndexOrThrow("nombre")),
+                        apellidoPaterno = cursor.getString(cursor.getColumnIndexOrThrow("apellido_paterno")),
+                        apellidoMaterno = cursor.getString(cursor.getColumnIndexOrThrow("apellido_materno")),
+                        area = cursor.getString(cursor.getColumnIndexOrThrow("area")),
+                        cargo = cursor.getString(cursor.getColumnIndexOrThrow("cargo")),
+                        servicio = servicioNombre,
+                        sede = sedeNombre,
+                        fecha = cursor.getString(cursor.getColumnIndexOrThrow("fecha")),
+                        estado = cursor.getString(cursor.getColumnIndexOrThrow("estado")),
+                        registrador = cursor.getString(cursor.getColumnIndexOrThrow("registrador"))
+                    )
+                )
+            }
+            cursor.close()
+            db.close()
+            rows
+        } catch (e: Exception) {
+            e.printStackTrace()
+            emptyList()
         }
     }
 

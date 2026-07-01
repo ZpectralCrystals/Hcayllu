@@ -5,6 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
 import android.os.Build
 import android.os.Environment
 import android.util.Log
@@ -22,6 +25,7 @@ import com.farmhouse.hcaylluapp.models.BaneoDetail
 import com.farmhouse.hcaylluapp.models.EmpleadoDetail
 import com.farmhouse.hcaylluapp.models.HorarioDetail
 import com.farmhouse.hcaylluapp.models.MarcacionDetail
+import com.farmhouse.hcaylluapp.models.MarcacionReportRow
 import com.farmhouse.hcaylluapp.models.ProgramacionDetail
 import com.farmhouse.hcaylluapp.models.ProgramacionTurnoDetail
 import com.farmhouse.hcaylluapp.models.UserDetail
@@ -49,6 +53,8 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 class DataStoreViewModel(application: Application, private val repository: DataStoreManager) : AndroidViewModel(application) {
 
@@ -418,7 +424,7 @@ class DataStoreViewModel(application: Application, private val repository: DataS
     }
 
     fun downloadDailyReport(format: String, onResult: (Boolean, String?) -> Unit) {
-        val token = _userDetail.value?.token ?: ""
+        val user = _userDetail.value
         val normalizedFormat = if (format == "pdf") "pdf" else "xlsx"
         val extension = if (normalizedFormat == "pdf") "pdf" else "xlsx"
         val mimeType = if (normalizedFormat == "pdf") {
@@ -427,48 +433,193 @@ class DataStoreViewModel(application: Application, private val repository: DataS
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         }
 
-        if (token.isBlank()) {
+        if (user == null) {
             onResult(false, "Sesión inválida")
             return
         }
 
-        apiService.downloadDailyReport("Bearer $token", normalizedFormat).enqueue(object : Callback<ResponseBody> {
-            override fun onResponse(call: Call<ResponseBody>, response: Response<ResponseBody>) {
-                if (!response.isSuccessful) {
-                    onResult(false, parseError(response.errorBody()))
-                    return
-                }
+        val dbFile = context.getDatabasePath(dbName)
+        if (!dbFile.exists()) {
+            onResult(false, "Sin base local. Sincroniza primero.")
+            return
+        }
 
-                val body = response.body()
-                if (body == null) {
-                    onResult(false, "Respuesta vacía del servidor")
-                    return
-                }
+        try {
+            val dbHelper = DatabaseHelper(context, dbName)
+            val rows = dbHelper.getReporteMarcacionesHoy(
+                user.id,
+                user.orgServicioId,
+                user.sedeId,
+                user.orgServicioNombre,
+                user.sedeNombre
+            )
 
-                try {
-                    val downloadsDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-                        ?: File(context.filesDir, "downloads")
-                    downloadsDir.mkdirs()
-                    val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-                    val file = File(downloadsDir, "marcaciones_dia_$timestamp.$extension")
+            val downloadsDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                ?: File(context.filesDir, "downloads")
+            downloadsDir.mkdirs()
+            val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+            val file = File(downloadsDir, "marcaciones_dia_$timestamp.$extension")
 
-                    body.byteStream().use { input ->
-                        FileOutputStream(file).use { output ->
-                            input.copyTo(output)
-                        }
-                    }
-
-                    openReportFile(file, mimeType)
-                    onResult(true, "Archivo generado: ${file.name}")
-                } catch (e: Exception) {
-                    onResult(false, "No se pudo abrir reporte: ${e.localizedMessage}")
-                }
+            if (normalizedFormat == "pdf") {
+                writeDailyPdf(file, rows, user)
+            } else {
+                writeDailyXlsx(file, rows, user)
             }
 
-            override fun onFailure(call: Call<ResponseBody>, t: Throwable) {
-                onResult(false, "Error de conexión: ${t.localizedMessage}")
+            openReportFile(file, mimeType)
+            onResult(true, "Archivo generado: ${file.name}")
+        } catch (e: Exception) {
+            onResult(false, "No se pudo generar reporte: ${e.localizedMessage}")
+        }
+    }
+
+    private fun reportHeaders(): List<String> = listOf(
+        "TIPO",
+        "CATEGORÍA",
+        "DOCUMENTO",
+        "NUMERO",
+        "NOMBRE",
+        "APELLIDO PATERNO",
+        "APELLIDO MATERNO",
+        "AREA",
+        "CARGO",
+        "SERVICIO",
+        "SEDE",
+        "FECHA",
+        "ESTADO",
+        "REGISTRADOR"
+    )
+
+    private fun reportValues(row: MarcacionReportRow): List<String> = listOf(
+        row.tipo,
+        row.categoria,
+        row.documento,
+        row.numero,
+        row.nombre,
+        row.apellidoPaterno,
+        row.apellidoMaterno,
+        row.area,
+        row.cargo,
+        row.servicio,
+        row.sede,
+        row.fecha,
+        row.estado,
+        row.registrador
+    )
+
+    private fun writeDailyXlsx(file: File, rows: List<MarcacionReportRow>, user: UserDetail) {
+        val today = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date())
+        val table = mutableListOf<List<String>>()
+        table.add(listOf("Marcaciones del día $today - ${user.orgNombre}"))
+        table.add(emptyList())
+        table.add(reportHeaders())
+        if (rows.isEmpty()) {
+            table.add(listOf("Sin registros"))
+        } else {
+            table.addAll(rows.map { reportValues(it) })
+        }
+
+        val sheetRows = table.mapIndexed { rowIndex, row ->
+            val cells = row.mapIndexed { columnIndex, value ->
+                val ref = "${excelColumn(columnIndex + 1)}${rowIndex + 1}"
+                """<c r="$ref" t="inlineStr"><is><t>${xmlEscape(value)}</t></is></c>"""
+            }.joinToString("")
+            """<row r="${rowIndex + 1}">$cells</row>"""
+        }.joinToString("")
+
+        val sheetXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+ xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheetData>$sheetRows</sheetData>
+</worksheet>"""
+
+        ZipOutputStream(FileOutputStream(file)).use { zip ->
+            zipEntry(zip, "[Content_Types].xml", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Default Extension="xml" ContentType="application/xml"/>
+<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+</Types>""")
+            zipEntry(zip, "_rels/.rels", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+</Relationships>""")
+            zipEntry(zip, "xl/workbook.xml", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+ xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheets><sheet name="Marcaciones" sheetId="1" r:id="rId1"/></sheets>
+</workbook>""")
+            zipEntry(zip, "xl/_rels/workbook.xml.rels", """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+</Relationships>""")
+            zipEntry(zip, "xl/worksheets/sheet1.xml", sheetXml)
+        }
+    }
+
+    private fun writeDailyPdf(file: File, rows: List<MarcacionReportRow>, user: UserDetail) {
+        val today = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date())
+        val lines = mutableListOf("Marcaciones del día $today - ${user.orgNombre}", "")
+        lines.add(reportHeaders().joinToString(" | "))
+        lines.add("-".repeat(180))
+        if (rows.isEmpty()) {
+            lines.add("Sin registros")
+        } else {
+            lines.addAll(rows.map { reportValues(it).joinToString(" | ") })
+        }
+
+        val document = PdfDocument()
+        val paint = Paint().apply {
+            color = Color.BLACK
+            textSize = 6f
+            isAntiAlias = true
+        }
+        val pageWidth = 842
+        val pageHeight = 595
+        val marginX = 24f
+        val lineHeight = 10f
+        val maxLines = ((pageHeight - 48) / lineHeight).toInt()
+
+        lines.chunked(maxLines).forEachIndexed { pageIndex, pageLines ->
+            val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageIndex + 1).create()
+            val page = document.startPage(pageInfo)
+            var y = 28f
+            pageLines.forEach { line ->
+                page.canvas.drawText(line.take(230), marginX, y, paint)
+                y += lineHeight
             }
-        })
+            document.finishPage(page)
+        }
+
+        FileOutputStream(file).use { output -> document.writeTo(output) }
+        document.close()
+    }
+
+    private fun zipEntry(zip: ZipOutputStream, name: String, content: String) {
+        zip.putNextEntry(ZipEntry(name))
+        zip.write(content.toByteArray(Charsets.UTF_8))
+        zip.closeEntry()
+    }
+
+    private fun excelColumn(index: Int): String {
+        var value = index
+        var result = ""
+        while (value > 0) {
+            val remainder = (value - 1) % 26
+            result = ('A'.code + remainder).toChar() + result
+            value = (value - 1) / 26
+        }
+        return result
+    }
+
+    private fun xmlEscape(value: String): String {
+        return value
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
+            .replace("'", "&apos;")
     }
 
     private fun openReportFile(file: File, mimeType: String) {
