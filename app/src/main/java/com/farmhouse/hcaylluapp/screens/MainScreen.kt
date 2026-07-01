@@ -82,7 +82,9 @@ import com.farmhouse.hcaylluapp.models.UserDetail
 import com.farmhouse.hcaylluapp.viewmodels.DataStoreViewModel
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 
@@ -114,11 +116,13 @@ fun MainScreen (navController: NavHostController, viewModel: DataStoreViewModel)
     suspend fun loadMarcaciones() {
         if (userData != null) {
             try {
-                marcaciones = viewModel.getMarcacionesHoy(
-                    userData.id,
-                    userData.orgServicioId,
-                    userData.sedeId
-                )
+                marcaciones = withContext(Dispatchers.IO) {
+                    viewModel.getMarcacionesHoy(
+                        userData.id,
+                        userData.orgServicioId,
+                        userData.sedeId
+                    )
+                }
             } catch (e: Exception) {
                 Toast.makeText(context, "No se pudieron cargar las marcaciones.", Toast.LENGTH_SHORT).show()
                 marcaciones = emptyList() // Asegurarse de que la lista quede vacía
@@ -140,8 +144,10 @@ fun MainScreen (navController: NavHostController, viewModel: DataStoreViewModel)
     //Ejecutamos las funciones de validacion
     LaunchedEffect (Unit) {
         try {
-            viewModel.checkApp()//Verificamos si la app esta actualziada
-            viewModel.checkDatabase()//Verificamos si existe la base de datos, es del mismo tipo de servicio y no hay datos pendientes de subir
+            withContext(Dispatchers.IO) {
+                viewModel.checkApp()//Verificamos si la app esta actualziada
+                viewModel.checkDatabase()//Verificamos si existe la base de datos, es del mismo tipo de servicio y no hay datos pendientes de subir
+            }
         } catch (e: Exception) {
             Toast.makeText(context, "Ocurrio un error durante la validación", Toast.LENGTH_LONG).show()
         }

@@ -33,6 +33,26 @@ class DatabaseHelper (private val context: Context, private val dbName: String) 
         return SQLiteDatabase.openDatabase(dbPath, null, SQLiteDatabase.OPEN_READWRITE)
     }
 
+    private fun ensurePerformanceIndexes(db: SQLiteDatabase) {
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_marcaciones_user_day ON marcaciones(user_id, servicio_tipo_id, sede_id, fecha)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_marcaciones_sync ON marcaciones(sync)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_marcaciones_empleado_fecha ON marcaciones(empleado_id, fecha)")
+    }
+
+    private fun dayBounds(): Pair<String, String> {
+        val calendar = Calendar.getInstance()
+        val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+        calendar.set(Calendar.HOUR_OF_DAY, 0)
+        calendar.set(Calendar.MINUTE, 0)
+        calendar.set(Calendar.SECOND, 0)
+        val inicio = dateFormat.format(calendar.time)
+        calendar.set(Calendar.HOUR_OF_DAY, 23)
+        calendar.set(Calendar.MINUTE, 59)
+        calendar.set(Calendar.SECOND, 59)
+        val fin = dateFormat.format(calendar.time)
+        return Pair(inicio, fin)
+    }
+
     //elimina la base de datos
     fun deleteDatabase() {
         val databaseFile = context.getDatabasePath(dbName)
@@ -160,6 +180,7 @@ class DatabaseHelper (private val context: Context, private val dbName: String) 
     //btenemos la cantidad de marcaciones no sincronizadas
     fun getMarcacionesCountToInsert(): Int {
         val db = getDatabase()
+        ensurePerformanceIndexes(db)
         val cursor = db.rawQuery("SELECT COUNT(id) FROM marcaciones WHERE sync = 0", null)
 
         var count = 0
@@ -176,6 +197,7 @@ class DatabaseHelper (private val context: Context, private val dbName: String) 
     ///obtenemos marcaciones no sincronizadas
     fun getMarcacionesToInsert(): List<MarcacionDetail> {
         val db = getDatabase()
+        ensurePerformanceIndexes(db)
         val cursor = db.rawQuery("SELECT * FROM marcaciones WHERE sync = 0", null)
 
         var marcaciones = mutableListOf<MarcacionDetail>()
@@ -277,7 +299,8 @@ class DatabaseHelper (private val context: Context, private val dbName: String) 
 
 
         val db = getDatabase()
-        val cursor = db.rawQuery("SELECT * FROM marcaciones WHERE empleado_id = ? AND date(fecha) >= date(?) AND date(fecha) <= date(?)",
+        ensurePerformanceIndexes(db)
+        val cursor = db.rawQuery("SELECT * FROM marcaciones WHERE empleado_id = ? AND fecha >= ? AND fecha <= ?",
             arrayOf(id.toString(), fechaDesde, fechaHasta))
 
         var marcaciones = mutableListOf<MarcacionDetail>()
@@ -306,14 +329,12 @@ class DatabaseHelper (private val context: Context, private val dbName: String) 
 
         return try {
 
-            //obtenemos la fecha actual
-            val calendar = Calendar.getInstance()
-            val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
-            val fechaActual = dateFormat.format(calendar.time)
+            val (fechaInicio, fechaFin) = dayBounds()
 
             val db = getDatabase()
-            val cursor = db.rawQuery("SELECT * FROM marcaciones WHERE servicio_tipo_id = ? AND sede_id = ? AND user_id = ? AND date(fecha) = date(?) ORDER BY fecha DESC",
-                arrayOf(servicioTipoId.toString(), sedeId.toString(), userId.toString(), fechaActual))
+            ensurePerformanceIndexes(db)
+            val cursor = db.rawQuery("SELECT * FROM marcaciones WHERE servicio_tipo_id = ? AND sede_id = ? AND user_id = ? AND fecha >= ? AND fecha <= ? ORDER BY fecha DESC",
+                arrayOf(servicioTipoId.toString(), sedeId.toString(), userId.toString(), fechaInicio, fechaFin))
 
             var marcaciones = mutableListOf<MarcacionDetail>()
             while (cursor.moveToNext()) {
@@ -351,11 +372,10 @@ class DatabaseHelper (private val context: Context, private val dbName: String) 
         sedeNombre: String
     ): List<MarcacionReportRow> {
         return try {
-            val calendar = Calendar.getInstance()
-            val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
-            val fechaActual = dateFormat.format(calendar.time)
+            val (fechaInicio, fechaFin) = dayBounds()
 
             val db = getDatabase()
+            ensurePerformanceIndexes(db)
             val cursor = db.rawQuery(
                 """
                 SELECT
@@ -376,10 +396,11 @@ class DatabaseHelper (private val context: Context, private val dbName: String) 
                 WHERE m.servicio_tipo_id = ?
                   AND m.sede_id = ?
                   AND m.user_id = ?
-                  AND date(m.fecha) = date(?)
+                  AND m.fecha >= ?
+                  AND m.fecha <= ?
                 ORDER BY m.fecha DESC
                 """.trimIndent(),
-                arrayOf(servicioTipoId.toString(), sedeId.toString(), userId.toString(), fechaActual)
+                arrayOf(servicioTipoId.toString(), sedeId.toString(), userId.toString(), fechaInicio, fechaFin)
             )
 
             val rows = mutableListOf<MarcacionReportRow>()
