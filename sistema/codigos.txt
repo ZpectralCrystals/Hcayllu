@@ -1,0 +1,177 @@
+composer create-project laravel/laravel:^10.0 hcayllu_check
+
+composer require laravel/ui
+php artisan ui bootstrap --auth
+php artisan lang:publish
+
+composer require barryvdh/laravel-dompdf
+composer require yajra/laravel-datatables-oracle:"^10.3.1"
+composer require maatwebsite/excel
+composer require simplesoftwareio/simple-qrcode
+
+/---
+copiar carpeta lang/es
+
+/---
+config/app.php 
+
+'locale' => 'es',
+'timezone' => 'America/Lima',
+
+'providers' => ServiceProvider::defaultProviders()->merge([
+    /**
+    * NUEVOS
+    */
+    Yajra\DataTables\DataTablesServiceProvider::class,
+    Barryvdh\DomPDF\ServiceProvider::class,
+    Maatwebsite\Excel\ExcelServiceProvider::class,
+    SimpleSoftwareIO\QrCode\QrCodeServiceProvider::class,
+
+])->toArray(),
+
+
+'aliases' => Facade::defaultAliases()->merge([
+    /**
+    * NUEVOS
+    */
+    'Datatables' => Yajra\DataTables\Facades\DataTables::class,
+    'PDF' => Barryvdh\DomPDF\Facade::class,
+    'Excel' => Maatwebsite\Excel\Facades\Excel::class,
+    'QrCode' => SimpleSoftwareIO\QrCode\Facades\QrCode::class,
+
+])->toArray(),
+
+
+
+/---
+AppServiceProvider 
+
+use Illuminate\Support\Facades\Schema;
+public function boot(): void {
+    Schema::defaultStringLength(191);
+}
+
+
+/--
+RouteServiceProvider
+
+public const HOME = '/';
+
+public function boot(): void
+{
+        RateLimiter::for('limite_email', function (Request $request) {            
+            return Limit::perMinutes(30, 10)->by($request->input('email'))->response(function () {
+                return redirect('login')->withErrors(['Has alcanzado el limite máximo de intentos, vuelve a intentar luego de 30 minutos.'])->withInput();
+            });
+        }); 
+}
+
+
+/--
+
+remover personal_access_tokens migration
+
+/--
+
+php artisan make:model Identidad_documento --migration
+php artisan make:model Departamento --migration
+php artisan make:model Provincia --migration
+php artisan make:model Distrito --migration
+php artisan make:model Modulo --migration
+php artisan make:model Submodulo --migration
+php artisan make:model Role --migration
+php artisan make:model Privilegio --migration
+php artisan make:model Servicio_tipo --migration
+php artisan make:model Proveedore --migration
+php artisan make:model Sede --migration
+php artisan make:model Area --migration
+php artisan make:model Categoria --migration
+php artisan make:model Turno --migration
+php artisan make:model Guardiania --migration
+php artisan make:model Proyecto --migration
+php artisan make:model Empleado --migration
+
+
+php artisan make:middleware CheckModulo
+php artisan make:middleware CheckSubModulo
+
+
+php artisan migrate
+
+php artisan make:seeder InicioSeeder
+php artisan db:seed --class=InicioSeeder
+
+
+php artisan migrate:rollback
+
+
+php artisan make:controller PaginaController
+php artisan make:controller AdminController
+php artisan make:controller AuthController
+php artisan make:controller MantenimientoController
+
+
+php artisan make:controller AccesosController
+
+php artisan make:controller Api\ProveedorController
+php artisan make:controller Api\RolController
+php artisan make:controller Api\UsuarioController
+
+php artisan make:controller ActividadController
+php artisan make:controller Api\TurnoController
+php artisan make:controller Api\GuardianiaController
+
+sistemas@hcayllu.com
+12345678
+
+php artisan serve --host=192.168.1.53 --port=8000 
+
+
+php artisan make:model Guardiania_programacione --migration
+php artisan make:model Guardiania_estado --migration
+
+php artisan make:controller Api\GuardianiaProgramacionController
+
+php artisan make:controller Api\EmpresaEmpleadoController
+php artisan make:controller Api\InvitadoController
+
+php artisan make:model Empleado_programacione --migration
+php artisan make:model Marcacione --migration
+php artisan make:model Asistencia --migration
+php artisan make:model Baneo --migration
+
+php artisan make:controller Api\EmpleadoProgramacionController
+php artisan make:controller Api\VisitanteProgramacionController
+
+composer require simplesoftwareio/simple-qrcode
+
+
+php artisan make:controller AsistenciaController
+
+php artisan make:controller Api\BaneoController
+php artisan make:controller Api\MarcacionController
+
+/----
+App
+
+composer require laravel/sanctum
+php artisan vendor:publish --provider="Laravel\Sanctum\SanctumServiceProvider"
+
+Kernel.php
+
+protected $middlewareGroups = [       
+    'api' => [
+        \Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class,
+    ]
+]
+
+
+php artisan make:controller Api\AppController
+php artisan make:controller ArchivoController
+
+php artisan make:export GenericoExport
+
+php artisan make:controller ReporteController
+
+
+php artisan make:controller ProgramadorController

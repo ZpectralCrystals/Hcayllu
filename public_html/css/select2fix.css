@@ -1,0 +1,51 @@
+.select2-container--bootstrap4 .select2-selection--single .select2-selection__rendered {   
+    line-height: calc(1.5em + .75rem + 6px) !important;
+}
+.select2-container--bootstrap4 .select2-selection--single {
+    height: calc(1.5em + .75rem + 8px) !important;
+}
+
+
+.select2-container--default .select2-selection--multiple {
+    border: 1px solid rgb(218, 223, 229);
+}
+
+
+.select2-container--default.select2-container--focus .select2-selection--multiple {
+    border: solid rgb(128, 170, 211) 1px;
+}
+
+.select2-container--default .select2-selection--multiple .select2-selection__choice__remove {
+    padding-top: 2px;
+    padding-bottom: 2px;
+}
+
+.select2-container--default .select2-selection--multiple .select2-selection__choice {
+    padding-top: 2px;
+    padding-bottom: 2px;
+}
+
+.select2-container .select2-search--inline .select2-search__field {    
+    height: 26px;
+    line-height: 26px;
+}
+
+.select2-container--bootstrap4 .select2-selection__clear {
+    float: right;
+    width: .9em;
+    height: .9em;
+    margin-top: .35em;
+    margin-right: 1.3em;
+    color: #ec1010;
+    background-color: #fff;
+    border-radius: 0;
+}
+
+.select2-container .select2-selection--single .select2-selection__clear {
+    background-color: #fff;
+    font-size: 20px;
+}
+
+.select2-container--bootstrap4 .select2-selection__clear:hover {
+    background-color: #fff;
+}

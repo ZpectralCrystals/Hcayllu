@@ -1,0 +1,67 @@
+.mp_container {
+    position: relative;
+}
+
+.mp_container > .mp_selector {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 100%;
+    background: #ffffff;
+    padding: 10px;
+    border: 1px solid #96aed9;
+    border-radius: 5px;
+    z-index: 3;
+}
+
+.mp_container.active > .mp_selector {
+    display: block;
+}
+
+.mp_table {
+    display: table;
+    width: 100%;
+}
+.mp_row {
+    display: table-row;
+}
+
+.mp_cell {
+    display: table-cell;
+    text-align: center;
+    padding: 2px;
+    vertical-align: middle;
+}
+
+.mp_btn {
+    display: block;
+    width: 100%;
+    padding: 8px 5px;
+    border: 1px solid #ffffff;
+    border-radius: 5px;
+    background: #ffffff;
+    text-align: center;
+}
+
+.mp_btn:hover {
+    border-color: #c4c4c4;
+}
+
+.mp_label {
+    display: block;
+    width: 100%;
+    padding: 8px 5px;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.mp_btn.active {
+    background: #c4c4c4;
+    border-color: #c4c4c4;
+}
+
+.mp_30 {
+    width: 33%;
+}
+

@@ -1,0 +1,12 @@
+.DS_Store
+sistema/.env
+sistema/.env.prod.backup
+sistema/env.txt
+sistema/vendor/
+sistema/storage/logs/*.log
+sistema/storage/framework/cache/*
+sistema/storage/framework/sessions/*
+sistema/storage/framework/views/*
+public_html/error_log
+public_html/*.zip
+public_html/apk/

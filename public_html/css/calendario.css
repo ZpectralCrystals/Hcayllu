@@ -1,0 +1,223 @@
+.calendario {
+    width: 100%;
+    font-size: 12px;
+    border-spacing: 0;
+}
+
+.calendario th, .calendario td {
+    text-align: center;
+    border: 1px solid #cacaca;
+    padding: .3rem 0;
+    width: 1%;
+}
+
+.calendario.thirty {
+    table-layout: fixed;
+}
+
+.calendario.thirty th, .calendario.thirty td{
+    width: 3.5rem;
+}
+
+.calendario.thirty th.caldesc, .calendario.thirty td.caldesc {    
+    text-align: left;
+    padding: .3rem;
+    width: 150px;
+}
+
+.calendario th {
+    background: #cecece;
+    height: 3rem;
+}
+
+.dia_mes {
+    opacity: 1;
+    padding: 0 .3rem;
+    text-align: left;
+} 
+
+.dia_fuera_mes > .dia_mes {
+    opacity: .5 !important;
+}
+
+.dia_fuera_mes {
+    background: #f1f1f1;
+}
+
+.dia_contenido {
+    min-height: 3rem;
+    padding: .3rem 0;
+}
+
+.calendario_responsive {
+    overflow-x: auto;
+}
+
+.jc_sub_head {
+    padding-bottom: 5px;
+    margin-bottom: 5px;
+    font-size: 10px;
+    position: relative;
+    font-weight: 600;
+}
+
+.jc_sub_head::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    width: 30px;
+    height: 1px;
+    background: #b9b9b9;
+    margin-left: -15px;
+}
+
+.dia_semana {
+    border-right: 1px solid #8b8b8b !important;
+}
+
+.min_estado {
+    font-size: 11px;
+    font-weight: 700;
+}
+/*----------------------------------*/
+
+.programacion {
+    display: flex;
+    align-items: center;
+    justify-content: center;    
+    position: relative;    
+    cursor: pointer;
+    height: 2.5rem;
+    box-shadow: rgba(0, 0, 0, 0.1) 0px 4px 12px;  
+    border-style: solid;
+    border-top-width: 1px;
+    border-bottom-width: 1px;
+    border-left-width: 0;
+    border-right-width: 0;
+    background: #7e78cb;
+    border-color: #5046B9;
+}
+
+.programacion.min {
+    height: .3rem;
+    /*cursor: inherit;*/
+}
+
+.programacion.esperado {
+    background: #5046B9;
+}
+
+.programacion.asiste {
+    background: #FFDAA6;
+    border-color: #FEBC65;    
+}
+.programacion.asiste.esperado {
+    background: #FEBC65;
+}
+
+.programacion span {
+    color: #ffffff;
+}
+
+.programacion:hover  {
+    box-shadow: rgba(50, 50, 93, 0.25) 0px 13px 27px -5px, rgba(0, 0, 0, 0.3) 0px 8px 16px -8px;
+}
+
+.programacion.inicio {
+    margin-left: .5rem;
+    border-radius: 5px 0 0 5px;
+    border-left-width: 1px;
+}
+
+.programacion.fin {
+    margin-right: .5rem;
+    border-radius: 0 5px 5px 0;
+    border-right-width: 1px;
+}
+
+
+/*----------------------------------*/
+
+.actividad_estado {   
+    display: inline-block;
+    padding: 2px 5px;
+    border-radius: 3px;
+    background: #e3e3e3;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+
+
+
+/* width */
+.calendario_responsive::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+}
+  
+  /* Track */
+.calendario_responsive::-webkit-scrollbar-track {
+    background: #f1f1f1;
+}
+  
+/* Handle */
+.calendario_responsive::-webkit-scrollbar-thumb {
+    background: #888;
+}
+  
+/* Handle on hover */
+.calendario_responsive::-webkit-scrollbar-thumb:hover {
+    background: #555;
+}
+
+/*----------------------------------------*/
+
+.box_estado {
+    display: block;
+    height: 12px;
+    width: 12px;
+    border-radius: 3px;
+    background: #7e78cb;
+    border: 1px solid #5046B9;
+}
+
+.box_estado.esperado {
+    background: #5046B9;
+}
+
+.box_estado.asiste {
+    background: #FFDAA6;
+    border-color: #FEBC65;  
+}
+
+.box_estado.asiste.esperado {
+    background: #FEBC65;
+}
+
+.box_estado_asist {
+    display: inline-block;
+    height: 15px;
+    border-radius: 3px;
+    background: #b5b5b5;
+    font-size: 10px;
+    padding: 2px 4px;
+    line-height: 10px;
+    vertical-align: middle;
+}
+
+
+.turno_dia {
+    padding: 3px 6px;
+    background: #fff;
+    border-radius: 3px;
+    color: #000;
+}
+
+.turno_noche {
+    padding: 3px 6px;
+    background: #000;
+    border-radius: 3px;
+    color: #fff;
+}
