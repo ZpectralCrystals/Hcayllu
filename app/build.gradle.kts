@@ -22,11 +22,11 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("String", "BASE_URL", "\"https://hcayllu.com/\"")
+            buildConfigField("String", "BASE_URL", "\"http://192.168.0.68:8000/\"")
         }
         release {
             isMinifyEnabled = false
-            buildConfigField("String", "BASE_URL", "\"https://hcayllu.com/\"")
+            buildConfigField("String", "BASE_URL", "\"http://192.168.0.68:8000/\"")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
