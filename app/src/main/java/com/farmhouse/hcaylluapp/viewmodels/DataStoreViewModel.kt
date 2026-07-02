@@ -101,9 +101,11 @@ class DataStoreViewModel(application: Application, private val repository: DataS
     //Operacion LOGIN
     fun login(email: String, password: String, onResult: (Boolean, String?) -> Unit) {
         //hacemos un request a api login
+        val startedAt = System.currentTimeMillis()
         val request = ApiService.LoginRequest(email, password, deviceName)
         apiService.login(request).enqueue(object : Callback<UserDetail> {
             override fun onResponse(call: Call<UserDetail>, response: Response<UserDetail>) {
+                Log.d("HCAylluPerf", "login response ${System.currentTimeMillis() - startedAt}ms code=${response.code()}")
                 if (response.isSuccessful) {
                     response.body()?.let { user ->
                         //
@@ -111,13 +113,17 @@ class DataStoreViewModel(application: Application, private val repository: DataS
                             onResult(false, "DESCARGA LA NUEVA VERISÓN")
                             return
                         }
-                        //guardamos los datos del usuario logueado
-                        saveUserDetail(user)
-                        //borramos la base de datos si la hubiera
-                        val dbHelper = DatabaseHelper(context, dbName)
-                        dbHelper.deleteDatabase()
-                        //retornamos ok
-                        onResult(true, null)
+                        viewModelScope.launch(Dispatchers.IO) {
+                            // La BD real puede ser pesada; borrarla en UI hace que el login parezca congelado.
+                            val dbHelper = DatabaseHelper(context, dbName)
+                            dbHelper.deleteDatabase()
+                            withContext(Dispatchers.Main) {
+                                //guardamos los datos del usuario logueado
+                                saveUserDetail(user)
+                                //retornamos ok
+                                onResult(true, null)
+                            }
+                        }
                     } ?: onResult(false, "Error: Respuesta vacía del servidor")
                 } else {
                     // Leer el mensaje de error del servidor
@@ -127,6 +133,7 @@ class DataStoreViewModel(application: Application, private val repository: DataS
                 }
             }
             override fun onFailure(call: Call<UserDetail>, t: Throwable) {
+                Log.d("HCAylluPerf", "login failure ${System.currentTimeMillis() - startedAt}ms")
                 Log.d("Errord e conexión ", "Error de conexión: ${t.localizedMessage}")
                 onResult(false, "Error de conexión: ${t.localizedMessage}")
             }
@@ -356,57 +363,66 @@ class DataStoreViewModel(application: Application, private val repository: DataS
             //si es correcto UPLOAD
             override fun onResponse(call: Call<ResponseBody>, response: Response<ResponseBody>) {
                 if (response.isSuccessful) {
-
-                    //Si ya se cargo las maraciones se actualiza los estado de sync
-                    if(result) {
-                        try {
-                            dbHelper.clearMarcacionesToInsert()
-                        } catch (e: Exception) {
-                            onResult(false, "No se pudo acceder a la base de datos")
-                            return
-                        }
-                    }
-
-                    // Después de un UPLOAD exitoso, iniciar la descarga
-                    val callDownload = apiService.download("Bearer $token")
-
-                    callDownload.enqueue(object : Callback<ResponseBody> {
-                        //si es correcto DOWNLOAD
-                        override fun onResponse(call: Call<ResponseBody>, response: Response<ResponseBody>) {
-                            if (response.isSuccessful) {
-
-                                try {
-
-                                    val inputStream = response.body()?.byteStream()
-                                    val file = File(context.getDatabasePath("hcaylludb.sqlite").absolutePath)
-
-                                    if (inputStream != null) {
-                                        val outputStream = FileOutputStream(file)
-                                        inputStream.copyTo(outputStream)
-                                        outputStream.close()
-                                        inputStream.close()
-                                    }
-
-                                    _databaseStatus.update { 2 }//db actualizada
-                                    onResult(true, null)
-
-                                } catch (e: Exception) {
-                                    onResult(false, "Error al descargar la base de datos: ${e.localizedMessage}")
+                    viewModelScope.launch(Dispatchers.IO) {
+                        // SQLite puede tener miles de filas; no bloquear el hilo principal durante sincronizacion.
+                        if(result) {
+                            try {
+                                dbHelper.clearMarcacionesToInsert()
+                            } catch (e: Exception) {
+                                withContext(Dispatchers.Main) {
+                                    onResult(false, "No se pudo acceder a la base de datos")
                                 }
-
-                            } else {
-                                // Leer el mensaje de error del servidor si falla DOWNLOAD
-                                val errorMessage = parseError(response.errorBody())
-                                onResult(false, errorMessage)
+                                return@launch
                             }
                         }
 
-                        //si falla DOWNLOAD
-                        override fun onFailure(call: Call<ResponseBody>, t: Throwable) {
-                            onResult(false, "Error de conexión: ${t.localizedMessage}")
-                            Log.d("Errord e conexión ", "Error de conexión: ${t.localizedMessage}")
-                        }
-                    })
+                        // Después de un UPLOAD exitoso, iniciar la descarga
+                        val callDownload = apiService.download("Bearer $token")
+
+                        callDownload.enqueue(object : Callback<ResponseBody> {
+                            //si es correcto DOWNLOAD
+                            override fun onResponse(call: Call<ResponseBody>, response: Response<ResponseBody>) {
+                                if (response.isSuccessful) {
+
+                                    viewModelScope.launch(Dispatchers.IO) {
+                                        try {
+
+                                            val inputStream = response.body()?.byteStream()
+                                            val file = File(context.getDatabasePath("hcaylludb.sqlite").absolutePath)
+
+                                            if (inputStream != null) {
+                                                val outputStream = FileOutputStream(file)
+                                                inputStream.copyTo(outputStream)
+                                                outputStream.close()
+                                                inputStream.close()
+                                            }
+
+                                            _databaseStatus.update { 2 }//db actualizada
+                                            withContext(Dispatchers.Main) {
+                                                onResult(true, null)
+                                            }
+
+                                        } catch (e: Exception) {
+                                            withContext(Dispatchers.Main) {
+                                                onResult(false, "Error al descargar la base de datos: ${e.localizedMessage}")
+                                            }
+                                        }
+                                    }
+
+                                } else {
+                                    // Leer el mensaje de error del servidor si falla DOWNLOAD
+                                    val errorMessage = parseError(response.errorBody())
+                                    onResult(false, errorMessage)
+                                }
+                            }
+
+                            //si falla DOWNLOAD
+                            override fun onFailure(call: Call<ResponseBody>, t: Throwable) {
+                                onResult(false, "Error de conexión: ${t.localizedMessage}")
+                                Log.d("Errord e conexión ", "Error de conexión: ${t.localizedMessage}")
+                            }
+                        })
+                    }
 
                 }  else {
                     // Leer el mensaje de error del servidor si falla UPLOAD
@@ -444,32 +460,38 @@ class DataStoreViewModel(application: Application, private val repository: DataS
             return
         }
 
-        try {
-            val dbHelper = DatabaseHelper(context, dbName)
-            val rows = dbHelper.getReporteMarcacionesHoy(
-                user.id,
-                user.orgServicioId,
-                user.sedeId,
-                user.orgServicioNombre,
-                user.sedeNombre
-            )
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val dbHelper = DatabaseHelper(context, dbName)
+                val rows = dbHelper.getReporteMarcacionesHoy(
+                    user.id,
+                    user.orgServicioId,
+                    user.sedeId,
+                    user.orgServicioNombre,
+                    user.sedeNombre
+                )
 
-            val downloadsDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
-                ?: File(context.filesDir, "downloads")
-            downloadsDir.mkdirs()
-            val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-            val file = File(downloadsDir, "marcaciones_dia_$timestamp.$extension")
+                val downloadsDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
+                    ?: File(context.filesDir, "downloads")
+                downloadsDir.mkdirs()
+                val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+                val file = File(downloadsDir, "marcaciones_dia_$timestamp.$extension")
 
-            if (normalizedFormat == "pdf") {
-                writeDailyPdf(file, rows, user)
-            } else {
-                writeDailyXlsx(file, rows, user)
+                if (normalizedFormat == "pdf") {
+                    writeDailyPdf(file, rows, user)
+                } else {
+                    writeDailyXlsx(file, rows, user)
+                }
+
+                withContext(Dispatchers.Main) {
+                    openReportFile(file, mimeType)
+                    onResult(true, "Archivo generado: ${file.name}")
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    onResult(false, "No se pudo generar reporte: ${e.localizedMessage}")
+                }
             }
-
-            openReportFile(file, mimeType)
-            onResult(true, "Archivo generado: ${file.name}")
-        } catch (e: Exception) {
-            onResult(false, "No se pudo generar reporte: ${e.localizedMessage}")
         }
     }
 

@@ -17,6 +17,10 @@ import java.util.Locale
 
 class DatabaseHelper (private val context: Context, private val dbName: String) : SQLiteOpenHelper(context, dbName, null, 1) {
 
+    companion object {
+        private val indexedDatabaseState = mutableMapOf<String, Long>()
+    }
+
     /**
      * GENERAL
      */
@@ -34,9 +38,22 @@ class DatabaseHelper (private val context: Context, private val dbName: String) 
     }
 
     private fun ensurePerformanceIndexes(db: SQLiteDatabase) {
+        val dbFile = context.getDatabasePath(dbName)
+        val dbPath = dbFile.absolutePath
+        val dbVersion = dbFile.lastModified()
+        val alreadyIndexed = synchronized(indexedDatabaseState) {
+            indexedDatabaseState[dbPath] == dbVersion
+        }
+        if (alreadyIndexed) return
+
+        // La BD se descarga completa desde el servidor; estos indices locales evitan bloqueos al entrar.
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_marcaciones_user_day ON marcaciones(user_id, servicio_tipo_id, sede_id, fecha)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_marcaciones_sync ON marcaciones(sync)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_marcaciones_empleado_fecha ON marcaciones(empleado_id, fecha)")
+
+        synchronized(indexedDatabaseState) {
+            indexedDatabaseState[dbPath] = dbFile.lastModified()
+        }
     }
 
     private fun dayBounds(): Pair<String, String> {
@@ -333,7 +350,8 @@ class DatabaseHelper (private val context: Context, private val dbName: String) 
 
             val db = getDatabase()
             ensurePerformanceIndexes(db)
-            val cursor = db.rawQuery("SELECT * FROM marcaciones WHERE servicio_tipo_id = ? AND sede_id = ? AND user_id = ? AND fecha >= ? AND fecha <= ? ORDER BY fecha DESC",
+            // Solo la pantalla inicial se limita; el reporte diario usa getReporteMarcacionesHoy() sin este limite.
+            val cursor = db.rawQuery("SELECT * FROM marcaciones WHERE servicio_tipo_id = ? AND sede_id = ? AND user_id = ? AND fecha >= ? AND fecha <= ? ORDER BY fecha DESC LIMIT 100",
                 arrayOf(servicioTipoId.toString(), sedeId.toString(), userId.toString(), fechaInicio, fechaFin))
 
             var marcaciones = mutableListOf<MarcacionDetail>()
