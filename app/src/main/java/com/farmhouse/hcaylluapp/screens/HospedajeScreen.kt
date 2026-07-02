@@ -55,6 +55,8 @@ import com.farmhouse.hcaylluapp.models.HorarioDetail
 import com.farmhouse.hcaylluapp.models.MarcacionDetail
 import com.farmhouse.hcaylluapp.models.ProgramacionDetail
 import com.farmhouse.hcaylluapp.viewmodels.DataStoreViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -88,13 +90,13 @@ fun HospedajeScreen (navController: NavHostController, viewModel: DataStoreViewM
          * OBTENEMOS LOS DATOS
          */
         //obtenemos los datos del emleado
-        empleado = viewModel.getEmpleado(id)
+        empleado = withContext(Dispatchers.IO) { viewModel.getEmpleado(id) }
         //obtenemos la programacion del empleado con overlap de 1 DIA
-        programacion = viewModel.getProgramacion(id, 1, 1)
+        programacion = withContext(Dispatchers.IO) { viewModel.getProgramacion(id, 1, 1) }
         //obtenemos las marcaciones del empleado para el servicio de hospedaje
-        marcaciones = viewModel.getMarcaciones(id)
+        marcaciones = withContext(Dispatchers.IO) { viewModel.getMarcaciones(id) }
         //obtenemos los baneos del empleado
-        baneos = viewModel.getBaneos(id)
+        baneos = withContext(Dispatchers.IO) { viewModel.getBaneos(id) }
 
         /**
          * VALIDAMOS HOSPEDAJE
@@ -113,10 +115,10 @@ fun HospedajeScreen (navController: NavHostController, viewModel: DataStoreViewM
                 restricciones = restricciones + "No tiene programación para el presente día"
             } else {
 
-                val turnoEncontrado = viewModel.getEmpleadoTurno(empleado!!, programacion!!)
+                val turnoEncontrado = withContext(Dispatchers.IO) { viewModel.getEmpleadoTurno(empleado!!, programacion!!) }
 
                 //horario de hospedaje para el turno del personal
-                horarios = viewModel.getHorariosServicioTurno(1, turnoEncontrado)
+                horarios = withContext(Dispatchers.IO) { viewModel.getHorariosServicioTurno(1, turnoEncontrado) }
 
                 //Validamos el horario, si es empleado o visitante (0:empresa, 1:proveedor, 2:visitante)
                 if (empleado!!.asocTipo == 0) {

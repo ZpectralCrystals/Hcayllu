@@ -47,13 +47,22 @@ class DatabaseHelper (private val context: Context, private val dbName: String) 
         if (alreadyIndexed) return
 
         // La BD se descarga completa desde el servidor; estos indices locales evitan bloqueos al entrar.
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_empleados_codigo ON empleados(codigo)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_marcaciones_user_day ON marcaciones(user_id, servicio_tipo_id, sede_id, fecha)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_marcaciones_sync ON marcaciones(sync)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_marcaciones_empleado_fecha ON marcaciones(empleado_id, fecha)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_programaciones_empleado_fecha ON programaciones(empleado_id, fecha_inicio, fecha_fin)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_baneos_empleado_fecha ON baneos(empleado_id, fecha_inicio, fecha_fin)")
 
         synchronized(indexedDatabaseState) {
             indexedDatabaseState[dbPath] = dbFile.lastModified()
         }
+    }
+
+    fun prepareForUse() {
+        val db = getDatabase()
+        ensurePerformanceIndexes(db)
+        db.close()
     }
 
     private fun dayBounds(): Pair<String, String> {
@@ -197,7 +206,6 @@ class DatabaseHelper (private val context: Context, private val dbName: String) 
     //btenemos la cantidad de marcaciones no sincronizadas
     fun getMarcacionesCountToInsert(): Int {
         val db = getDatabase()
-        ensurePerformanceIndexes(db)
         val cursor = db.rawQuery("SELECT COUNT(id) FROM marcaciones WHERE sync = 0", null)
 
         var count = 0
@@ -293,31 +301,13 @@ class DatabaseHelper (private val context: Context, private val dbName: String) 
         return programacion
     }
 
-    //obtenemos las marcaciones del empleado de dos meses antes y dos meses despues de la fecha actual
+    //obtenemos solo marcaciones del dia actual: registro rapido y reporte diario limpio.
     fun getMarcaciones(id: Int): List<MarcacionDetail> {
-        //obtenemos la fecha actual
-        val calendar = Calendar.getInstance()
-        val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
-        val fechaActual = dateFormat.format(calendar.time)
-
-        // Obtener fecha dos meses antes
-        calendar.add(Calendar.MONTH, -2)
-        calendar.set(Calendar.HOUR_OF_DAY, 0)
-        calendar.set(Calendar.MINUTE, 0)
-        calendar.set(Calendar.SECOND, 0)
-        val fechaDesde = dateFormat.format(calendar.time)
-
-        // Restablecer el calendario a la fecha actual y obtener fecha dos meses después
-        calendar.add(Calendar.MONTH, 4) // +2 desde la fecha actual
-        calendar.set(Calendar.HOUR_OF_DAY, 23)
-        calendar.set(Calendar.MINUTE, 59)
-        calendar.set(Calendar.SECOND, 59)
-        val fechaHasta = dateFormat.format(calendar.time)
-
+        val (fechaDesde, fechaHasta) = dayBounds()
 
         val db = getDatabase()
         ensurePerformanceIndexes(db)
-        val cursor = db.rawQuery("SELECT * FROM marcaciones WHERE empleado_id = ? AND fecha >= ? AND fecha <= ?",
+        val cursor = db.rawQuery("SELECT * FROM marcaciones WHERE empleado_id = ? AND fecha >= ? AND fecha <= ? ORDER BY fecha DESC",
             arrayOf(id.toString(), fechaDesde, fechaHasta))
 
         var marcaciones = mutableListOf<MarcacionDetail>()

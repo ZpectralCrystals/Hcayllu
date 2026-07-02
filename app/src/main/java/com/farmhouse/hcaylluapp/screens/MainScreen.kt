@@ -71,13 +71,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.navigation.NavHostController
-import com.farmhouse.hcaylluapp.components.MarcacionInfo
 import com.farmhouse.hcaylluapp.core.navigation.AlimentacionScreen
 import com.farmhouse.hcaylluapp.core.navigation.AsistenciaScreen
 import com.farmhouse.hcaylluapp.core.navigation.HospedajeScreen
 import com.farmhouse.hcaylluapp.core.navigation.LavanderiaScreen
 import com.farmhouse.hcaylluapp.core.navigation.TransporteScreen
-import com.farmhouse.hcaylluapp.models.MarcacionDetail
 import com.farmhouse.hcaylluapp.models.UserDetail
 import com.farmhouse.hcaylluapp.viewmodels.DataStoreViewModel
 import com.journeyapps.barcodescanner.ScanContract
@@ -110,37 +108,6 @@ fun MainScreen (navController: NavHostController, viewModel: DataStoreViewModel)
     //Obtenemos el status de la app
     val appStatus by viewModel.appStatus.collectAsState()
 
-    var marcaciones by remember { mutableStateOf<List<MarcacionDetail>>(emptyList()) }
-
-    // Función para cargar las marcaciones
-    suspend fun loadMarcaciones() {
-        if (userData != null) {
-            try {
-                marcaciones = withContext(Dispatchers.IO) {
-                    viewModel.getMarcacionesHoy(
-                        userData.id,
-                        userData.orgServicioId,
-                        userData.sedeId
-                    )
-                }
-            } catch (e: Exception) {
-                Toast.makeText(context, "No se pudieron cargar las marcaciones.", Toast.LENGTH_SHORT).show()
-                marcaciones = emptyList() // Asegurarse de que la lista quede vacía
-            }
-        }
-    }
-
-    // Cargar automáticamente cuando se entra a la pantalla
-
-    val navBackStackEntry = remember { navController.currentBackStackEntryFlow }.collectAsState(initial = null).value
-
-    LaunchedEffect(navBackStackEntry, databaseStatus, appStatus) {
-        if(databaseStatus != 0 && appStatus) {
-            loadMarcaciones()
-        }
-    }
-
-
     //Ejecutamos las funciones de validacion
     LaunchedEffect (Unit) {
         try {
@@ -170,24 +137,28 @@ fun MainScreen (navController: NavHostController, viewModel: DataStoreViewModel)
         contract = ScanContract(),
         onResult = { result ->
             if(result.contents != null) {
-                val idEmpleado = viewModel.checkEmpleado(result.contents)
-                if(idEmpleado != 0) {//se encontro el empleado
-                    // Usamos 'let' para ejecutar el bloque solo si userData no es nulo
-                    userData?.let { user ->
-                        when (user.orgServicioId) {
-                            0 -> navController.navigate(AsistenciaScreen(idEmpleado))
-                            1 -> navController.navigate(HospedajeScreen(idEmpleado))
-                            2 -> navController.navigate(AlimentacionScreen(idEmpleado))
-                            3 -> navController.navigate(TransporteScreen(idEmpleado))
-                            4 -> navController.navigate(LavanderiaScreen(idEmpleado))
-                            else -> Toast.makeText(context, "No tienes asignado un servicio", Toast.LENGTH_LONG).show()
-                        }
-                    } ?: run {
-                        // Opcional: Manejar el caso en que userData sea nulo
-                        Toast.makeText(context, "Error: No se pudo obtener la información del usuario.", Toast.LENGTH_LONG).show()
+                coroutineScope.launch {
+                    val idEmpleado = withContext(Dispatchers.IO) {
+                        viewModel.checkEmpleado(result.contents)
                     }
-                } else {
-                    Toast.makeText(context, "No se encontro el empleado", Toast.LENGTH_LONG).show()
+                    if(idEmpleado != 0) {//se encontro el empleado
+                        // Usamos 'let' para ejecutar el bloque solo si userData no es nulo
+                        userData?.let { user ->
+                            when (user.orgServicioId) {
+                                0 -> navController.navigate(AsistenciaScreen(idEmpleado))
+                                1 -> navController.navigate(HospedajeScreen(idEmpleado))
+                                2 -> navController.navigate(AlimentacionScreen(idEmpleado))
+                                3 -> navController.navigate(TransporteScreen(idEmpleado))
+                                4 -> navController.navigate(LavanderiaScreen(idEmpleado))
+                                else -> Toast.makeText(context, "No tienes asignado un servicio", Toast.LENGTH_LONG).show()
+                            }
+                        } ?: run {
+                            // Opcional: Manejar el caso en que userData sea nulo
+                            Toast.makeText(context, "Error: No se pudo obtener la información del usuario.", Toast.LENGTH_LONG).show()
+                        }
+                    } else {
+                        Toast.makeText(context, "No se encontro el empleado", Toast.LENGTH_LONG).show()
+                    }
                 }
             } else {
                 Toast.makeText(context, "No se escaneo nada", Toast.LENGTH_LONG).show()
@@ -501,48 +472,6 @@ fun MainScreen (navController: NavHostController, viewModel: DataStoreViewModel)
                         }
 
                         Spacer(modifier = Modifier.height(20.dp))
-                        //DATOS ENCONTRADOS
-                        Column {
-
-
-                            /*
-                            Button(onClick = {
-                                // Necesitas lanzar una corrutina para usar `suspend` en Composable
-                                coroutineScope.launch {
-                                    loadMarcaciones()
-                                }
-                            },
-                                enabled = databaseStatus != 0 && permisoCamara && appStatus
-
-                            ) {
-                                Text("Recargar marcaciones")
-                            }
-
-                             */
-
-
-                            // Aquí muestra tus marcaciones...
-                            if (marcaciones.isNotEmpty()) {
-                                marcaciones.forEach { marcacion ->
-                                    MarcacionInfo(marcacion, true)
-                                }
-                            } else {
-                                Box(
-                                    modifier = Modifier.fillMaxWidth().padding(
-                                        start = 20.dp,
-                                        end = 20.dp,
-                                        bottom = 15.dp,
-                                        top = 10.dp
-                                    ),
-                                    contentAlignment = Alignment.Center
-                                )
-                                {
-                                    Text("No se encontraron registros", color = Color.Gray)
-                                }
-                            }
-                        }
-
-
                     }
                 }
             }

@@ -53,6 +53,8 @@ import com.farmhouse.hcaylluapp.models.EmpleadoDetail
 import com.farmhouse.hcaylluapp.models.MarcacionDetail
 import com.farmhouse.hcaylluapp.models.ProgramacionDetail
 import com.farmhouse.hcaylluapp.viewmodels.DataStoreViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -85,13 +87,13 @@ fun TransporteScreen (navController: NavHostController, viewModel: DataStoreView
          * OBTENEMOS LOS DATOS
          */
         //obtenemos los datos del emleado
-        empleado = viewModel.getEmpleado(id)
+        empleado = withContext(Dispatchers.IO) { viewModel.getEmpleado(id) }
         //obtenemos la programacion del empleado con overlap de 1 DIA
-        programacion = viewModel.getProgramacion(id, 1, 0)
+        programacion = withContext(Dispatchers.IO) { viewModel.getProgramacion(id, 1, 0) }
         //obtenemos las marcaciones del empleado para el servicio de transporte de la programacion encontrada
-        marcaciones = viewModel.getMarcaciones(id)
+        marcaciones = withContext(Dispatchers.IO) { viewModel.getMarcaciones(id) }
         //obtenemos los baneos del empleado
-        baneos = viewModel.getBaneos(id)
+        baneos = withContext(Dispatchers.IO) { viewModel.getBaneos(id) }
 
         /**
          * VALIDAMOS TRANSPORTE

@@ -57,6 +57,8 @@ import com.farmhouse.hcaylluapp.models.HorarioDetail
 import com.farmhouse.hcaylluapp.models.MarcacionDetail
 import com.farmhouse.hcaylluapp.models.ProgramacionDetail
 import com.farmhouse.hcaylluapp.viewmodels.DataStoreViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -103,13 +105,13 @@ fun AsistenciaScreen (navController: NavHostController, viewModel: DataStoreView
          */
 
         //obtenemos los datos del emleado
-        empleado = viewModel.getEmpleado(id)
+        empleado = withContext(Dispatchers.IO) { viewModel.getEmpleado(id) }
         //obtenemos la programacion del empleado (sin overlay)
-        programacion = viewModel.getProgramacion(id, 0, 0)
+        programacion = withContext(Dispatchers.IO) { viewModel.getProgramacion(id, 0, 0) }
         //obtenemos las marcaciones del empleado
-        marcaciones = viewModel.getMarcaciones(id)
+        marcaciones = withContext(Dispatchers.IO) { viewModel.getMarcaciones(id) }
         //obtenemos los baneos del empleado
-        baneos = viewModel.getBaneos(id)
+        baneos = withContext(Dispatchers.IO) { viewModel.getBaneos(id) }
 
         /**
          * VALIDAMOS ASISTENCIA
@@ -121,10 +123,10 @@ fun AsistenciaScreen (navController: NavHostController, viewModel: DataStoreView
                 restricciones = restricciones + "No tiene programación para el presente día"
             } else {
 
-                val turnoEncontrado = viewModel.getEmpleadoTurno(empleado!!, programacion!!)
+                val turnoEncontrado = withContext(Dispatchers.IO) { viewModel.getEmpleadoTurno(empleado!!, programacion!!) }
 
                 //horario de asistencia para el turno del personal
-                horarios = viewModel.getHorariosAsistencia(turnoEncontrado)
+                horarios = withContext(Dispatchers.IO) { viewModel.getHorariosAsistencia(turnoEncontrado) }
 
                 //obtenemos el horario segun la hora actual
                 horarioEncontrado = Utilidades.obtenerHorario(horarios)

@@ -55,6 +55,8 @@ import com.farmhouse.hcaylluapp.models.HorarioDetail
 import com.farmhouse.hcaylluapp.models.MarcacionDetail
 import com.farmhouse.hcaylluapp.models.ProgramacionDetail
 import com.farmhouse.hcaylluapp.viewmodels.DataStoreViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -96,19 +98,19 @@ fun AlimentacionScreen (navController: NavHostController, viewModel: DataStoreVi
 
     LaunchedEffect (Unit) {
         loading = true
-        empleado = viewModel.getEmpleado(id)
-        baneos = viewModel.getBaneos(id)
-        horarios = viewModel.getHorariosComida()//2:alimentacion
+        empleado = withContext(Dispatchers.IO) { viewModel.getEmpleado(id) }
+        baneos = withContext(Dispatchers.IO) { viewModel.getBaneos(id) }
+        horarios = withContext(Dispatchers.IO) { viewModel.getHorariosComida() }//2:alimentacion
 
 
         //Existe el empleado
         if(empleado != null) {
             //obtenemos sus marcaciones
-            marcaciones = viewModel.getMarcaciones(id)
+            marcaciones = withContext(Dispatchers.IO) { viewModel.getMarcaciones(id) }
             //Es visitante
             if(empleado!!.asocTipo == 2) {
                 //obtenemos la programacion
-                programacion = viewModel.getProgramacion(id, 0, 0)
+                programacion = withContext(Dispatchers.IO) { viewModel.getProgramacion(id, 0, 0) }
                 //si tiene programacion
                 if(programacion != null) {
                     //se valida que su pogramacion incluye alimentacion
@@ -122,7 +124,7 @@ fun AlimentacionScreen (navController: NavHostController, viewModel: DataStoreVi
                 //-------------------------------------
             } else {//Es empleado
                 //programacion real
-                programacion =  viewModel.getProgramacion(id, 0, 0)
+                programacion =  withContext(Dispatchers.IO) { viewModel.getProgramacion(id, 0, 0) }
 
                 //el dia de hoy
                 val calendar = Calendar.getInstance()
@@ -149,7 +151,7 @@ fun AlimentacionScreen (navController: NavHostController, viewModel: DataStoreVi
                             restricciones = restricciones + "Ya tiene un registro en este horario"
                         }
                         //verificamos si queda un rancho frio para el dia
-                        val turnoEncontrado = viewModel.getEmpleadoTurno(empleado!!, programacion!!)
+                        val turnoEncontrado = withContext(Dispatchers.IO) { viewModel.getEmpleadoTurno(empleado!!, programacion!!) }
                         if(turnoEncontrado == turnoNocheId) {//si es turno noche le corresponde rancho
                             rachoFrioEnabled = marcaciones.none {
                                 it.fecha.substring(0, 10) == fechaActual && it.horarioId == 0
@@ -161,7 +163,7 @@ fun AlimentacionScreen (navController: NavHostController, viewModel: DataStoreVi
                     //--------------------------
                 } else {
                     //verificamos si estamos un dia antes o despues de alguna programacion
-                    programacion = viewModel.getProgramacion(id, 1, -1)
+                    programacion = withContext(Dispatchers.IO) { viewModel.getProgramacion(id, 1, -1) }
 
                     if(programacion != null) {
 
@@ -169,7 +171,7 @@ fun AlimentacionScreen (navController: NavHostController, viewModel: DataStoreVi
                         val fechaInicioExtendido = restarDias(programacion!!.fechaInicio, 1).substring(0, 10)
                         val fechaFinExtendido = agregarDias(programacion!!.fechaFin, 1).substring(0, 10)
 
-                        val turnoEncontrado = viewModel.getEmpleadoTurno(empleado!!, programacion!!)
+                        val turnoEncontrado = withContext(Dispatchers.IO) { viewModel.getEmpleadoTurno(empleado!!, programacion!!) }
 
                         if(fechaActual == fechaInicioExtendido) {//estamos en el dia antes de la fecha de inicio
 

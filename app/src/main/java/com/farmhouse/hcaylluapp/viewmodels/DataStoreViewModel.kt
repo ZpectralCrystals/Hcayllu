@@ -291,9 +291,13 @@ class DataStoreViewModel(application: Application, private val repository: DataS
      * INSERTAR
      */
     fun insertMarcacion(marcacion: MarcacionDetail, onResult: (Boolean) -> Unit){
-        val dbHelper = DatabaseHelper(context, dbName)
-        val result = dbHelper.insertMarcacion(marcacion)
-        onResult(result != -1L)
+        viewModelScope.launch(Dispatchers.IO) {
+            val dbHelper = DatabaseHelper(context, dbName)
+            val result = dbHelper.insertMarcacion(marcacion)
+            withContext(Dispatchers.Main) {
+                onResult(result != -1L)
+            }
+        }
     }
 
     /**
@@ -397,6 +401,7 @@ class DataStoreViewModel(application: Application, private val repository: DataS
                                                 inputStream.close()
                                             }
 
+                                            DatabaseHelper(context, dbName).prepareForUse()
                                             _databaseStatus.update { 2 }//db actualizada
                                             withContext(Dispatchers.Main) {
                                                 onResult(true, null)
